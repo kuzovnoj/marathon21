@@ -25,7 +25,7 @@ class StarKey:
         """Извлечение констант из оригинального Rust-файла"""
         # Ищем файл в нескольких возможных локациях
         possible_paths = [
-            os.path.join(os.path.dirname(__file__), '..', 'materials', 'star_key.rs'),
+            os.path.join(os.path.dirname(__file__), '..', '..', '..', 'materials', 'star_key.rs'),
             os.path.join(os.path.dirname(__file__), 'materials', 'star_key.rs'),
             os.path.join('/app', 'materials', 'star_key.rs'),  # для Docker
         ]
