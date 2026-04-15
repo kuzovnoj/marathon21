@@ -4,7 +4,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-robinson-cruise-secret-key'
+SECRET_KEY = 'django-insecure-4h_*g2huo(xu4b16o^mv0zl7y+53sax(r%lwsxz82_jj@yis&v'
 DEBUG = False
 ALLOWED_HOSTS = ['*']
 

@@ -2,7 +2,7 @@
 
 ## Требования
 - Docker и Docker Compose (рекомендуется)
-- Или Python 3.11+ с pip
+- Или Python 3.14+ с pip
 
 ## Запуск с Docker
 

@@ -36,44 +36,32 @@ def robinson_cruise(request):
         
         # Поиск оптимального распределения топлива
         max_distance = 0.0
+        physics = ShuttlePhysics(mass_shuttle, mass_fuel_unit, power_per_unit, oxygen_time)
         
-        # Перебираем возможные количества топлива для обмена с местными
+        # Перебираем сколько топлива отдать местным
         for fuel_for_locals in range(total_fuel + 1):
             # Сколько массы выведут местные жители
             star_key = StarKey().with_fuel(fuel_for_locals)
             mass_from_locals = star_key.engage()
             
-            # Оставшееся топливо для самостоятельного вывода
+            # Оставшееся топливо после передачи местным
             remaining_fuel = total_fuel - fuel_for_locals
             
-            # Масса, которую нужно вывести самостоятельно
-            mass_to_launch = mass_shuttle - mass_from_locals
+            # Максимально возможное топливо на борту из уравнения:
+            # (remaining_fuel - fuel_on_board) >= (mass_shuttle - mass_from_locals + fuel_on_board * mass_fuel_unit) * fuel_consumption
             
-            if mass_to_launch < 0:
-                mass_to_launch = 0
+            numerator = remaining_fuel - (mass_shuttle - mass_from_locals) * fuel_consumption
+            denominator = 1 + mass_fuel_unit * fuel_consumption
             
-            # Топливо, необходимое для вывода оставшейся массы
-            fuel_for_launch = mass_to_launch * fuel_consumption
-            
-            # Топливо, которое останется на борту для полета
-            fuel_on_board = remaining_fuel - fuel_for_launch
-            
-            if fuel_on_board < 0:
-                continue  # Недостаточно топлива для вывода на орбиту
-            
-            # Округляем до целого (топливо - целые единицы)
-            fuel_on_board = int(fuel_on_board)
-            
-            # Рассчитываем максимальную дистанцию с этим количеством топлива
-            physics = ShuttlePhysics(
-                mass_shuttle, mass_fuel_unit, power_per_unit, oxygen_time
-            )
-            distance = physics.calculate_max_distance(fuel_on_board)
-            
-            if distance > max_distance:
-                max_distance = distance
+            if denominator > 0:
+                max_fuel_on_board = int(numerator / denominator)
+                
+                if max_fuel_on_board > 0:
+                    distance = physics.calculate_max_distance(max_fuel_on_board)
+                    
+                    if distance > max_distance:
+                        max_distance = distance
         
-        # Форматируем результат с одним знаком после запятой
         return JsonResponse({'max_distance': round(max_distance, 1)}, status=200)
         
     except (ValueError, TypeError, json.JSONDecodeError):

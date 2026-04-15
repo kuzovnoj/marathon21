@@ -1,14 +1,12 @@
 # src/api/physics.py
-import math
-
 class ShuttlePhysics:
-    """Физическая модель полета шаттла"""
+    """Физическая модель полета шаттла (версия 2)"""
     
     def __init__(self, mass_shuttle, mass_fuel_unit, power_per_unit, oxygen_time):
         """
         mass_shuttle: масса пустого шаттла (кг)
         mass_fuel_unit: масса единицы топлива (кг)
-        power_per_unit: ускорение на единицу массы от единицы топлива (кг*м/с²)
+        power_per_unit: ускорение на единицу массы от единицы топлива (м/с)
         oxygen_time: максимальное время полета (сек)
         """
         self.mass_shuttle = mass_shuttle
@@ -24,70 +22,69 @@ class ShuttlePhysics:
         if fuel_on_board <= 0:
             return 0.0
         
-        # Фаза разгона
-        acceleration_fuel = fuel_on_board // 2  # половина на разгон (округление вниз)
+        # Фаза 1: РАЗГОН
+        # Половина топлива на разгон (округление вниз)
+        acceleration_fuel = fuel_on_board // 2
         
-        # Ограничение по кислороду: на разгон не более oxygen_time // 2
-        max_accel_time = self.oxygen_time // 2
-        acceleration_fuel = min(acceleration_fuel, max_accel_time)
+        # Ограничение по кислороду: не более половины времени
+        max_accel_fuel = self.oxygen_time // 2
+        acceleration_fuel = min(acceleration_fuel, max_accel_fuel)
         
         if acceleration_fuel == 0:
             return 0.0
         
-        # Симуляция разгона
-        velocity = 0.0
-        distance_accel = 0.0
-        current_mass = self.mass_shuttle + fuel_on_board * self.mass_fuel_unit
+        # Начальная масса для разгона
+        initial_mass = self.mass_shuttle + fuel_on_board * self.mass_fuel_unit
         
-        for i in range(acceleration_fuel):
-            # Ускорение от сжигания 1 единицы топлива
-            acceleration = (self.power_per_unit * 1.0) / current_mass
-            velocity += acceleration
-            distance_accel += velocity
-            # Уменьшаем массу после сжигания топлива
-            current_mass -= self.mass_fuel_unit
+        # Время разгона
+        time_accel = acceleration_fuel / initial_mass
         
-        # Оставшееся топливо после разгона
+        # Достигнутая скорость
+        velocity = time_accel * self.power_per_unit
+        
+        # Расстояние при разгоне
+        distance_accel = 0.5 * self.power_per_unit * time_accel**2
+        
+        # Фаза 2: ТОРМОЖЕНИЕ
+        # Оставшееся топливо
         remaining_fuel = fuel_on_board - acceleration_fuel
         
-        # Торможение: нужно погасить набранную скорость
-        if remaining_fuel <= 0:
-            # Топлива не хватило на торможение - полет невозможен
-            return 0.0
+        # Масса перед торможением
+        mass_before_brake = self.mass_shuttle + remaining_fuel * self.mass_fuel_unit
         
-        # Симуляция торможения
+        # Время торможения (если бы использовали всё топливо)
+        time_brake_full = remaining_fuel / mass_before_brake
+        max_brake_velocity = time_brake_full * self.power_per_unit
+        
         distance_brake = 0.0
-        brake_fuel_used = 0
+        time_brake = 0.0
         
-        for i in range(remaining_fuel):
-            if velocity <= 0:
-                break
-            
-            # Ускорение торможения
-            deceleration = (self.power_per_unit * 1.0) / current_mass
-            
-            # Проверяем, не превысит ли торможение скорость
-            if deceleration >= velocity:
-                # Последняя секунда с частичным торможением
-                time_fraction = velocity / deceleration
-                distance_brake += velocity * time_fraction - 0.5 * deceleration * time_fraction**2
-                velocity = 0.0
-                brake_fuel_used += 1
-                break
-            else:
-                velocity -= deceleration
-                distance_brake += velocity
-                brake_fuel_used += 1
-                current_mass -= self.mass_fuel_unit
+        if max_brake_velocity >= velocity:
+            # Топлива достаточно для полной остановки
+            actual_brake_time = velocity / self.power_per_unit
+            distance_brake = velocity * actual_brake_time - 0.5 * self.power_per_unit * actual_brake_time**2
+            time_brake = actual_brake_time
+            velocity_after_brake = 0.0
+        else:
+            # Топлива не хватает для полной остановки
+            distance_brake = velocity * time_brake_full - 0.5 * self.power_per_unit * time_brake_full**2
+            time_brake = time_brake_full
+            velocity_after_brake = velocity - max_brake_velocity
         
-        # Фаза инерции: оставшееся время летим с постоянной скоростью
-        total_time_used = acceleration_fuel + brake_fuel_used
-        coast_time = self.oxygen_time - total_time_used
+        # Фаза 3: ИНЕРЦИЯ
+        total_maneuver_time = time_accel + time_brake
+        coast_time = self.oxygen_time - total_maneuver_time
         
         if coast_time < 0:
             coast_time = 0
         
+        # Расстояние инерции (летим со скоростью после разгона)
         distance_coast = velocity * coast_time
         
+        # Если не полностью затормозили, добавляем движение после торможения
+        if velocity_after_brake > 0:
+            distance_coast += velocity_after_brake * coast_time
+        
         total_distance = distance_accel + distance_brake + distance_coast
+        
         return total_distance
